@@ -5,10 +5,14 @@
 This repository is the **Python client library** for the Subaru Telemetry System (STS). It is used
 as a dependency by sensor polling scripts in the companion repositories:
 
-- [`subaru-telemetry-server`](https://github.com/Subaru-InstDiv/subaru-telemetry-server) — STSboard
-  daemon, radio server, alarm subsystem, and all sensor polling scripts
-- [`subaru-telemetry-web`](https://github.com/Subaru-InstDiv/subaru-telemetry-web) — Flask web
-  frontend for telemetry dashboards
+- [`subaru-telemetry-server`](https://github.com/Subaru-InstDiv/subaru-telemetry-server) — the
+  STS v3 server and the `sts` admin command (`subaru.sts.cli`, `subaru.sts.stsboard`)
+- [`subaru-telemetry-web`](https://github.com/Subaru-InstDiv/subaru-telemetry-web) — the web
+  front end
+
+`subaru` and `subaru.sts` are **namespace packages** shared by these repositories: never add an
+`__init__.py` to `src/subaru/` or `src/subaru/sts/`, or other STS packages installed alongside
+the client disappear (#14).
 
 This library encodes the **STS binary wire protocol**. Any change to `Radio.pack` or `Radio.unpack`
 affects every sensor script in the ecosystem and must be treated with extreme care.
@@ -31,67 +35,17 @@ Coverage must stay at or above **80 %**. The CI gate will fail below this thresh
 
 ## Development Workflow
 
-Follow this workflow for all non-trivial changes (bug fixes, features, refactors):
+Work is tracked in **GitHub issues** on this repository. Jira is no longer used for development.
 
-### 1. Before Starting Work
-- **Find or create a Jira ticket.** Search STS for an existing ticket that covers your
-  task. If none exists, create one (Task type, project STS) with a clear summary and
-  description of the work.
-- Assign the ticket to yourself if unassigned.
-- Transition the ticket to **In Progress**.
-
-### 2. Creating a Branch
-
-**Never commit directly to `main`.** All changes must go through a feature branch and pull request.
-
-```sh
-git checkout main && git pull          # start from a fresh main
-git checkout -b <branch-name>          # create a feature branch
-# ... make changes ...
-git add -p                             # stage changes interactively
-git push -u origin <branch-name>
-gh pr create --base main
-```
-
-Name branches using the ticket key and a type prefix in lowercase kebab-case:
-
-| Type | Example branch |
-|---|---|
-| `feat/` | `feat/STS-7-add-datum-batch-helper` |
-| `fix/` | `fix/STS-42-radio-recv-timeout` |
-| `chore/` | `chore/STS-12-bump-ruff` |
-| `docs/` | `docs/STS-5-update-readme` |
-| `refactor/` | `refactor/STS-9-simplify-pack` |
-| `test/` | `test/STS-3-add-roundtrip-tests` |
-
-### 3. While Working
-
-Reference the ticket key in every commit message:
-
-```
-STS-42 feat: add FloatArray datum format
-STS-42 fix: handle partial recv in _recvn
-```
-
-Keep the subject line under 72 characters. Add a blank line and body if the change is non-obvious.
-Keep the ticket updated with any blockers or scope changes via comments.
-
-### 4. Opening a Pull Request
-- Include the ticket key in the PR title: `STS-42 fix: sensor calibration`
-- Opening a PR does **not** automatically mean the work is ready for review — further
-  commits are expected.
-- Only transition the ticket to **In Review** when explicitly asked to request a
-  review (e.g. "request a review", "mark for review", "this is ready for review").
-  If no review was requested, the ticket should remain **In Progress** until merge.
-
-### 5. After Merge
-- The ticket will transition to **Done** automatically if the GitHub-Jira integration
-  is configured. If not, close it manually.
-- Delete the feature branch after merge.
-
-### When NOT to Create a Ticket
-- Trivial single-line typo/doc fixes committed directly to main are fine without a ticket.
-- When in doubt, create one — it's cheap and keeps the board accurate.
+1. **Find or open an issue** that describes the change.
+2. **Never commit directly to `main`.** Work on a branch named `<type>/<issue>-<short-description>`,
+   for example `fix/14-subaru-sts-namespace`. Types: `feat`, `fix`, `chore`, `docs`, `refactor`,
+   `test`.
+3. **Commit subjects:** `<type>: <summary> (#<issue>)`, under 72 characters, with detail in the
+   body when the change is not obvious.
+4. **Open a pull request** against `main` whose description says `Closes #<issue>`. Every PR
+   updates `CHANGELOG.md` under `[Unreleased]`.
+5. **After merge,** delete the branch.
 
 ---
 
@@ -209,138 +163,12 @@ If the STS board protocol is extended to support a new format:
 
 ---
 
-# Jira Integration via MCP
-
-## Project Configuration
-- **Jira Site:** subaru-naoj.atlassian.net
-- **Project Key:** STS
-- **Project ID:** 10099
-- **Default Issue Type:** Task (ID: 10007)
-
-### Workflow Transition IDs
-| ID | Transition | Result State |
-|----|-----------|-------------|
-| `11` | To Do | To Do |
-| `21` | In Progress | In Progress |
-| `31` | In Review | In Review |
-| `41` | Done | Done |
-
-## Creating Jira Issues
-
-When creating issues in the STS project, use the MCP `jira_create_issue` tool with these fields:
-
-### Required Fields
-| Field       | Key         | Value                  |
-|-------------|-------------|------------------------|
-| Project     | `project`   | `{"key": "STS"}`       |
-| Issue Type  | `issuetype` | `{"id": "10007"}`      |
-| Summary     | `summary`   | Brief description      |
-
-### Optional Fields
-| Field       | Key           | Format / Notes                        |
-|-------------|---------------|---------------------------------------|
-| Description | `description` | Atlassian Document Format (ADF)       |
-| Priority    | `priority`    | See priority table below              |
-| Assignee    | `assignee`    | `{"accountId": "<id>"}`               |
-| Labels      | `labels`      | Array of strings, e.g. `["sensor"]`   |
-| Due date    | `duedate`     | `YYYY-MM-DD`                          |
-| Parent      | `parent`      | `{"key": "STS-XX"}` for sub-tasks     |
-
-### Priority Values
-| Name                          | ID      |
-|-------------------------------|---------|
-| Safety Emergency              | `10033` |
-| Critical to Night Observation | `10034` |
-| Blocker                       | `10066` |
-| Normal priority               | `10000` |
-| Medium (default)              | `3`     |
-| Low                           | `4`     |
-
-### Components
-Available components: `Intranet`, `Jira`, `Public website`
-
-## Guidelines
-- Always use project key `STS` and issue type Task unless specifically asked otherwise.
-- Include the Jira issue key (e.g. `STS-42`) in branch names and commit messages
-  so the GitHub-Jira integration links them automatically.
-  Example branch: `STS-42-fix-sensor-calibration`
-- Use Sub-task (ID `10008`) only when breaking down an existing Task.
-- Do NOT use JSM request types (IDs 10067, 10068, 10069) — those are for the
-  customer portal only.
-
 ## Agent Attribution
 
-Whenever you create or edit any content on GitHub (e.g. commits, pull requests) or Atlassian/Jira (e.g. issues, comments, pages), append a footer identifying the tool and model that performed the action. Be smart about using the correct identifier depending on the platform:
-- For **GitHub** content, use the GitHub username (e.g., `@wtgee`).
-- For **Atlassian/Jira** content, use the Jira display name (e.g., `@Wilfred Gee`).
+Whenever you create or edit content on GitHub (commits, issues, pull requests), append a footer
+identifying the tool and model that performed the action:
 
-### GitHub Template:
 ```
 ---
 *Edited by [tool-name] ([model-name]) on behalf of @wtgee*
-```
-
-### Atlassian/Jira Template:
-```
----
-*Edited by [tool-name] ([model-name]) on behalf of @Wilfred Gee*
-```
-
-Example (Jira comment):
-```
----
-*Edited by GitHub Copilot CLI (claude-sonnet-4.6) on behalf of @Wilfred Gee*
-```
-
-## MCP Server Setup
-
-Atlassian hosts the MCP server remotely — no local installation, Docker, or container needed.
-The default and recommended approach is to connect directly to the Atlassian-hosted server.
-
-### 1. Create an API Token
-1. Go to https://id.atlassian.com/manage-profile/security/api-tokens
-2. Click "Create API token", give it a label (e.g. "MCP Agent"), and copy the token.
-
-Note: API tokens inherit your full account permissions. For least-privilege access,
-use OAuth 2.0 with scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`.
-
-### 2. Create Your Basic Auth Credential
-
-```bash
-echo -n "your-email@example.com:your-api-token" | base64
-```
-
-### 3. Configure Your MCP Client
-
-**GitHub Copilot CLI** — add to `~/.copilot/mcp-config.json`:
-```json
-{
-  "mcpServers": {
-    "atlassian": {
-      "type": "http",
-      "url": "https://mcp.atlassian.com/v1/mcp",
-      "headers": {
-        "Authorization": "Basic <your-base64-credential>"
-      }
-    }
-  }
-}
-```
-
-**VS Code / GitHub Copilot Chat** — add to `.vscode/mcp.json` or user MCP settings:
-```json
-{
-  "mcpServers": {
-    "atlassian": {
-      "type": "local",
-      "command": "npx",
-      "args": [
-        "mcp-remote@latest",
-        "https://mcp.atlassian.com/v1/mcp",
-        "--header",
-        "Authorization: Basic <your-base64-credential>"
-      ]
-    }
-  }
-}
 ```
